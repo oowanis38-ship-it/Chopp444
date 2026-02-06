@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UNIVELO | Luxury Collection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --main: #111; --accent: #c5a059; --bg: #f9f9f9; --white: #ffffff; --danger: #e74c3c; }
+        body { font-family: 'Cairo', sans-serif; margin: 0; background-color: var(--bg); color: var(--main); }
+        
+        header { background: var(--white); padding: 20px; text-align: center; border-bottom: 1px solid #eee; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        #logo-text { font-size: 2rem; font-weight: 700; letter-spacing: 5px; margin: 0; }
+
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 15px; }
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 25px; }
+        
+        .product-card { background: var(--white); border-radius: 15px; overflow: hidden; border: 1px solid #eee; transition: 0.3s; display: flex; flex-direction: column; }
+        .product-card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); }
+        .product-card img { width: 100%; height: 350px; object-fit: cover; }
+        .product-info { padding: 20px; text-align: center; flex-grow: 1; }
+        
+        .price { color: var(--accent); font-weight: 700; font-size: 1.4rem; margin: 10px 0; }
+        .btn { border: none; padding: 14px; cursor: pointer; font-family: 'Cairo'; font-weight: 700; width: 100%; border-radius: 10px; transition: 0.3s; font-size: 1rem; }
+        .btn-buy { background: var(--main); color: white; }
+        .btn-buy:hover { background: var(--accent); }
+
+        /* نافذة الطلب (Modal) */
+        .modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; justify-content: center; align-items: center; padding: 15px; }
+        .modal-box { background: white; padding: 25px; border-radius: 20px; width: 100%; max-width: 420px; text-align: center; position: relative; max-height: 90vh; overflow-y: auto; }
+        
+        .thumb-img { width: 100px; height: 100px; object-fit: cover; border-radius: 12px; margin-bottom: 15px; border: 2px solid var(--accent); }
+
+        /* نظام اختيار المقاسات */
+        .size-selector { display: flex; justify-content: center; gap: 8px; margin: 15px 0; flex-wrap: wrap; }
+        .size-btn { border: 1px solid #ddd; padding: 8px 15px; border-radius: 8px; cursor: pointer; transition: 0.3s; font-weight: bold; background: white; font-size: 0.9rem; }
+        .size-btn.active { background: var(--main); color: white; border-color: var(--main); }
+
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; font-family: 'Cairo'; box-sizing: border-box; font-size: 1rem; }
+        #submit-btn:disabled { background: #999; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div id="logo-text">UNIVELO</div>
+</header>
+
+<div class="container">
+    <div class="products-grid" id="main-products"></div>
+</div>
+
+<div id="orderModal" class="modal">
+    <div class="modal-box">
+        <img id="modal-img" class="thumb-img" src="" alt="product">
+        <h3 id="modal-title" style="margin: 0 0 10px 0;"></h3>
+        
+        <p style="font-size: 0.9rem; margin: 10px 0 5px;">اختر المقاس:</p>
+        <div class="size-selector">
+            <button class="size-btn" onclick="selectSize(this)">S</button>
+            <button class="size-btn" onclick="selectSize(this)">M</button>
+            <button class="size-btn" onclick="selectSize(this)">L</button>
+            <button class="size-btn" onclick="selectSize(this)">XL</button>
+            <button class="size-btn" onclick="selectSize(this)">XXL</button>
+        </div>
+
+        <input type="text" id="cust-name" placeholder="الاسم واللقب">
+        <input type="tel" id="cust-phone" placeholder="رقم الهاتف">
+        <select id="wilaya-select">
+            <option value="" disabled selected>اختر الولاية (58 ولاية)</option>
+        </select>
+        
+        <button class="btn btn-buy" id="submit-btn" onclick="sendToTelegram()">إرسال الطلب الآن</button>
+        <button onclick="toggleModal()" style="background:none; border:none; color:#999; margin-top:15px; cursor:pointer; font-family:'Cairo';">إلغاء الطلب</button>
+    </div>
+</div>
+
+<script>
+    // إعدادات البوت والآيدي الخاص بك
+    const TG_TOKEN = "7784681286:AAFTRsgsxGUTtAJdVsGaaH_V2Vr137-FZ8k";
+    const TG_ID = "7908090272";
+    let selectedSize = "";
+    let currentP = {};
+
+    // قائمة المنتجات
+    const products = [
+        { name: "طقم كلاسيك فاخر", price: "14,500 دج", img: "https://i.postimg.cc/3NmX9pFh/51f70f6310c9a528abec3507a051b2fd.jpg" },
+        { name: "طقم كاجوال عصري", price: "12,000 دج", img: "https://i.postimg.cc/KjBPQLDS/421405fbf1ca8c8cd620e10ae65c7704.jpg" },
+        { name: "جاكيت شتوي بريميوم", price: "8,500 دج", img: "https://i.postimg.cc/GtGFzYJ6/e32b1709649395d2899a3fcedb82bf43.jpg" },
+        { name: "بدلة رسمية كلاسيك", price: "22,000 دج", img: "https://i.postimg.cc/rsx1gWN6/51af7d6a3af9e82fdf9df391a936e130.jpg" }
+    ];
+
+    // قائمة الولايات الـ 58
+    const wilayas = [
+        "01-أدرار", "02-الشلف", "03-الأغواط", "04-أم البواقي", "05-باتنة", "06-بجاية", "07-بسكرة", "08-بشار", "09-البليدة", "10-البويرة", 
+        "11-تمنراست", "12-تبسة", "13-تلمسان", "14-تيارت", "15-تيزي وزو", "16-الجزائر", "17-الجلفة", "18-جيجل", "19-سطيف", "20-سعيدة", 
+        "21-سكيكدة", "22-سيدي بلعباس", "23-عنابة", "24-قالمة", "25-قسنطينة", "26-المدية", "27-مستغانم", "28-المسيلة", "29-معسكر", "30-ورقلة", 
+        "31-وهران", "32-البيض", "33-إليزي", "34-برج بوعريريج", "35-بومرداس", "36-الطارف", "37-تندوف", "38-تيسمسيلت", "39-الوادي", "40-خنشلة", 
+        "41-سوق أهراس", "42-تيبازة", "43-ميلة", "44-عين الدفلى", "45-النعامة", "46-عين تموشنت", "47-غرداية", "48-غليزان", "49-تيميمون", "50-برج باجي مختار", 
+        "51-أولاد جلال", "52-بني عباس", "53-عين صالح", "54-عين قزام", "55-تقرت", "56-جانت", "57-المغير", "58-المنيعة"
+    ];
+
+    function render() {
+        const grid = document.getElementById('main-products');
+        products.forEach(p => {
+            grid.innerHTML += `
+                <div class="product-card">
+                    <img src="${p.img}" alt="${p.name}">
+                    <div class="product-info">
+                        <h3>${p.name}</h3>
+                        <div class="price">${p.price}</div>
+                        <button class="btn btn-buy" onclick="openOrder('${p.name}', '${p.img}')">اطلب الآن</button>
+                    </div>
+                </div>`;
+        });
+        const sel = document.getElementById('wilaya-select');
+        wilayas.forEach(w => sel.innerHTML += `<option value="${w}">${w}</option>`);
+    }
+
+    function toggleModal() {
+        const m = document.getElementById('orderModal');
+        m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+        // مسح الحقول عند الإغلاق
+        if(m.style.display === 'none') {
+            document.getElementById('cust-name').value = "";
+            document.getElementById('cust-phone').value = "";
+            selectedSize = "";
+            document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+        }
+    }
+
+    function selectSize(btn) {
+        document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedSize = btn.innerText;
+    }
+
+    function openOrder(name, img) {
+        currentP = { name, img };
+        document.getElementById('modal-title').innerText = name;
+        document.getElementById('modal-img').src = img;
+        toggleModal();
+    }
+
+    function sendToTelegram() {
+        const name = document.getElementById('cust-name').value;
+        const phone = document.getElementById('cust-phone').value;
+        const wilaya = document.getElementById('wilaya-select').value;
+        const btn = document.getElementById('submit-btn');
+        
+        if(!selectedSize) return alert("الرجاء اختيار المقاس أولاً");
+        if(!name || !phone || !wilaya) return alert("يرجى ملء جميع البيانات");
+
+        btn.disabled = true;
+        btn.innerText = "جاري الإرسال...";
+
+        const text = `🎯 *طلب جديد من UNIVELO*\n\n👤 الزبون: ${name}\n📞 الهاتف: ${phone}\n📍 الولاية: ${wilaya}\n🛍️ المنتج: ${currentP.name}\n📏 المقاس: ${selectedSize}`;
+
+        fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: TG_ID, text: text, parse_mode: 'Markdown' })
+        })
+        .then(res => {
+            if(res.ok) {
+                alert("تم إرسال طلبك بنجاح! سنتصل بك قريباً.");
+                toggleModal(); // ستختفي النافذة فوراً هنا
+            } else {
+                alert("حدث خطأ، تأكد من تشغيل البوت.");
+            }
+        })
+        .catch(() => alert("تحقق من اتصالك بالإنترنت"))
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerText = "إرسال الطلب الآن";
+        });
+    }
+
+    render();
+</script>
+</body>
+</html>
